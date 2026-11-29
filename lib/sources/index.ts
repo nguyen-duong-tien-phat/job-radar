@@ -3,7 +3,7 @@ import { getSettings } from "../settings";
 import type { RawJob } from "../jobs";
 import { ATS, type Ats, fetchAts, SEED_COMPANIES } from "./ats";
 import { fetchArbeitnow, fetchHn, fetchRemoteOk, fetchWwr } from "./remote";
-import { fetchCareerLink, fetchTopDev, fetchVieclam24h } from "./vn";
+import { fetch123job, fetchCareerLink, fetchTopDev, fetchVieclam24h } from "./vn";
 
 export type Source = {
   name: string;
@@ -23,6 +23,7 @@ const BOARDS: Source[] = [
   { name: "topdev", official: false, complete: false, fetch: () => fetchTopDev(searchTerms()) },
   { name: "vieclam24h", official: false, complete: false, fetch: fetchVieclam24h },
   { name: "careerlink", official: false, complete: false, fetch: fetchCareerLink },
+  { name: "123job", official: false, complete: false, fetch: () => fetch123job(searchTerms()) },
 ];
 
 const searchTerms = () =>

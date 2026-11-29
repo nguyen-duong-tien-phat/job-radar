@@ -30,8 +30,16 @@ export const SOURCE_NAMES: Record<string, string> = {
   topdev: "TopDev",
   vieclam24h: "Vieclam24h",
   careerlink: "CareerLink",
+  "123job": "123job",
   "claude-search": "Claude web search",
 };
+
+/** Where each source's jobs come from, for grouping in Settings. */
+export const SOURCE_GROUPS: { title: string; keys: string[] }[] = [
+  { title: "Vietnam", keys: ["topdev", "vieclam24h", "careerlink", "123job"] },
+  { title: "International", keys: ["remoteok", "arbeitnow", "weworkremotely", "hn-hiring"] },
+  { title: "Companies & web search", keys: ["ats", "claude-search"] },
+];
 
 export const sourceName = (source: string) => SOURCE_NAMES[source] ?? "Company careers page";
 

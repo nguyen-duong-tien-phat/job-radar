@@ -52,7 +52,9 @@ export function parseJobPostingLd(html: string, pageUrl: string): RawJob | null 
       let description = htmlToText(str(n.description));
       const has = splitSections(description);
       const months = Number(((n.experienceRequirements ?? {}) as Ld).monthsOfExperience);
-      const requirements = [str(n.qualifications) && htmlToText(str(n.qualifications)), str(n.skills) && `Skills: ${str(n.skills)}`, months > 0 && `Experience: ${Math.round(months / 12)}+ years`].filter(Boolean);
+      // skills is a string on TopDev and a list on 123job.
+      const skills = Array.isArray(n.skills) ? n.skills.map(str).filter(Boolean).join(", ") : str(n.skills);
+      const requirements = [str(n.qualifications) && htmlToText(str(n.qualifications)), skills && `Skills: ${skills}`, months > 0 && `Experience: ${Math.round(months / 12)}+ years`].filter(Boolean);
       if (str(n.responsibilities) && !has.scope) description += `\nResponsibilities\n${htmlToText(str(n.responsibilities))}`;
       if (requirements.length && !has.requirements) description += `\nRequirements\n${requirements.join("\n")}`;
       if (str(n.jobBenefits) && !has.benefits) description += `\nBenefits\n${htmlToText(str(n.jobBenefits))}`;
@@ -138,6 +140,20 @@ export async function fetchTopDev(extra: string[] = []): Promise<RawJob[]> {
 }
 
 const VL24H_IT = /^https:\/\/vieclam24h\.vn\/(it-phan-mem|it-phan-cung-mang)\//;
+
+// 123job is a board for every trade, so only technical searches are read. robots.txt disallows /ajax and /apply only.
+const JOB123_QUERIES = ["lap trinh vien", "developer", "software engineer", "tester", "devops", "data engineer"];
+
+/** `extra`: the owner's search keywords, searched first. */
+export async function fetch123job(extra: string[] = []): Promise<RawJob[]> {
+  const urls: string[] = [];
+  for (const q of [...extra, ...JOB123_QUERIES]) {
+    const html = await getText(`https://123job.vn/tuyen-dung?q=${encodeURIComponent(q)}`, { gapMs: 1500 });
+    for (const m of html.matchAll(/https:\/\/123job\.vn\/viec-lam\/[a-z0-9-]+-[A-Za-z0-9]{10}(?=")/g)) urls.push(m[0]);
+  }
+  // Search results come newest first; ids are not numeric, so keep that order.
+  return readPages([...new Set(urls)], 60, 1500);
+}
 
 export async function fetchVieclam24h(): Promise<RawJob[]> {
   // The site answers 403 when a request prefers JSON, so every request asks for HTML/XML (getText's default).

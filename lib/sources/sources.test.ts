@@ -102,6 +102,11 @@ describe("JobPosting JSON-LD", () => {
     expect(parseJobPostingLd(html, "u")?.description).toBe("Build models\nRequirements\nSkills: Python, NLP\nExperience: 2+ years\nBenefits\n- 13th month");
   });
 
+  it("reads skills given as a list (123job)", () => {
+    const html = `<script type="application/ld+json">{"@type":"JobPosting","title":"Fullstack","description":"<p>Build</p>","skills":["NodeJS","ReactJS"],"hiringOrganization":{"name":"X"}}</script>`;
+    expect(parseJobPostingLd(html, "u")?.description).toContain("Skills: NodeJS, ReactJS");
+  });
+
   it("returns null for a page without job data", () => {
     expect(parseJobPostingLd("<html><body>empty</body></html>", "u")).toBeNull();
   });
@@ -153,4 +158,10 @@ describe("topdevSections", () => {
   it("returns empty sections when the page has none", () => {
     expect(topdevSections("<p>Nothing</p>")).toEqual({ scope: "", requirements: "" });
   });
+});
+
+it("every source in Settings belongs to exactly one group", async () => {
+  const { SOURCE_GROUPS, SOURCE_NAMES } = await import("../ui");
+  const grouped = SOURCE_GROUPS.flatMap((g) => g.keys).sort();
+  expect(grouped).toEqual(Object.keys(SOURCE_NAMES).sort());
 });

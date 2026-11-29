@@ -6,14 +6,36 @@ First review 2026-11-27 (M0), updated the same day after M4. The **robots** colu
 
 Status values: **implemented** (adapter + tests in `scraper/jobradar/sources/`), **blocked** (the site refuses this client), **excluded** (robots.txt forbids it), **todo**.
 
-## v2 status (2026-11-28)
+## v2 status (updated 2026-11-29)
 
-The v2 crawler (`lib/sources/`, run with `npm run crawl`) reads: company ATS boards (Greenhouse, Lever, Ashby, SmartRecruiters), RemoteOK, Arbeitnow, We Work Remotely, HN "Who is hiring", TopDev, Vieclam24h, CareerLink. User-Agent `job-radar/0.2 (personal, non-commercial job search)`, at least 1 s between requests to one host (CareerLink 2 s).
+The v2 crawler (`lib/sources/`, run with `npm run crawl` or Find jobs) reads the sources below. User-Agent `job-radar/0.2 (personal, non-commercial job search)`, at least 1 s between requests to one host (CareerLink 2 s). Each can be turned off in Settings, where they are grouped the same way.
 
-- **Company ATS boards** (official career pages): public JSON, no key. Greenhouse `boards-api.greenhouse.io/v1/boards/{slug}/jobs`, Lever `api.lever.co/v0/postings/{slug}`, Ashby `api.ashbyhq.com/posting-api/job-board/{slug}`, SmartRecruiters `api.smartrecruiters.com/v1/companies/{slug}/postings` (Vietnam only, details for at most 40 technical titles per run). Workable is not implemented: its public widget endpoint returned 404 when checked.
-- **ITviec, Indeed**: blocked. Both answer this client with a Cloudflare challenge (403, checked again 2026-11-28). Not bypassed. They can only appear as links found by the daily web search.
-- **CareerViet**: readable, but not read. Its terms forbid "browsers, spiders, robots … to navigate or search" the site (see below). Enabling it is the owner's decision.
-- **CareerLink**: still returns a generic empty page after a burst; the crawler stops after 5 empty pages in a row.
+**Vietnam**
+| Source | Status | How |
+|---|---|---|
+| TopDev | read | search pages (built-in keywords + your keywords) → job pages' JSON-LD; role and requirements from the page text, which the JSON-LD leaves empty |
+| Vieclam24h | read | daily sitemap, IT categories only → JSON-LD |
+| CareerLink | read, throttled | sitemaps, IT-looking slugs → JSON-LD; stops after 5 empty pages |
+| 123job | read (added 2026-11-29) | `/tuyen-dung?q=` technical searches (+ your keywords) → JSON-LD. robots.txt disallows only `/ajax` and `/apply`. Terms **not reviewed** |
+| ITviec, TopCV, Glints, JobsGO | blocked | Cloudflare challenge (403), checked again 2026-11-29. Not bypassed; they can only appear as links found by the Claude web search |
+| CareerViet | not read | readable, but its terms forbid robots (owner decision) |
+| VietnamWorks | not read | job pages carry no JSON-LD; data comes from an internal API that has not been examined |
+| DevWork | not read | readable, but job pages carry no JSON-LD; HTML scraping only |
+| ITnavi | not read | job list is rendered by JavaScript; no job links in the HTML |
+
+**International**
+| Source | Status | How |
+|---|---|---|
+| RemoteOK | read | public JSON API; must link back and name "Remote OK" |
+| Arbeitnow | read | public JSON API, first page, remote jobs only |
+| We Work Remotely | read | RSS: programming + devops |
+| HN "Who is hiring" | read | Algolia API, latest monthly thread |
+
+**Companies & web search**
+| Source | Status | How |
+|---|---|---|
+| Company careers pages | read | public ATS JSON: Greenhouse, Lever, Ashby, SmartRecruiters (Vietnam only, details for at most 40 technical titles). Workable not implemented (public endpoint returned 404) |
+| Claude web search | optional | headless Claude Code with WebSearch/WebFetch only; adds ATS companies it finds to the list above |
 
 ## International (intl)
 

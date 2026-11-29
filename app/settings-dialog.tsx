@@ -9,7 +9,12 @@ import {
 } from "react";
 import { compactTokens, estimateSearchTokens } from "@/lib/estimate";
 import type { MODELS, RANGES, Settings } from "@/lib/settings";
-import { buttonPrimary, buttonSecondary, SOURCE_NAMES } from "@/lib/ui";
+import {
+  buttonPrimary,
+  buttonSecondary,
+  SOURCE_GROUPS,
+  SOURCE_NAMES,
+} from "@/lib/ui";
 import { saveSettingsAction, type SettingsState } from "./actions";
 
 type Props = {
@@ -239,16 +244,16 @@ export function SettingsDialog({
 
                 <Section title="Run">
                   <Row label="Keywords" htmlFor="set-searchTerms">
-                  <input
-                    id="set-searchTerms"
-                    name="searchTerms"
-                    defaultValue={s.searchTerms}
-                    maxLength={100}
-                    placeholder="golang, fintech"
-                    className="h-9 w-52 rounded-md border border-seam-strong bg-transparent px-2.5 text-sm placeholder:text-steel hover:border-steel focus:border-signal focus:outline-none"
-                  />
-                </Row>
-                <Row label="Mode">
+                    <input
+                      id="set-searchTerms"
+                      name="searchTerms"
+                      defaultValue={s.searchTerms}
+                      maxLength={100}
+                      placeholder="golang, fintech"
+                      className="h-9 w-52 rounded-md border border-seam-strong bg-transparent px-2.5 text-sm placeholder:text-steel hover:border-steel focus:border-signal focus:outline-none"
+                    />
+                  </Row>
+                  <Row label="Mode">
                     {radios(
                       "mode",
                       [
@@ -276,33 +281,42 @@ export function SettingsDialog({
                 </Section>
               </div>
               <Section title="Sources">
-                {Object.entries(SOURCE_NAMES).map(([key, name]) => (
-                  <label
-                    key={key}
-                    className="flex cursor-pointer items-center gap-3 py-1.5 text-sm"
-                  >
-                    <input
-                      type="checkbox"
-                      name="source"
-                      value={key}
-                      defaultChecked={!s.disabledSources.includes(key)}
-                      className="h-4 w-4 accent-[var(--signal)]"
-                    />
-                    <span className="flex-1">
-                      {name}
-                      {key === "ats" && (
-                        <span className="figure text-steel">
-                          {" "}
-                          ({companies})
-                        </span>
-                      )}
-                    </span>
-                    <span className="figure text-xs text-steel">
-                      {key === "claude-search"
-                        ? `≤ ${compactTokens(estimate)} tokens`
-                        : "0 tokens"}
-                    </span>
-                  </label>
+                {SOURCE_GROUPS.map((group) => (
+                  <div key={group.title} className="mt-1 first:mt-0">
+                    <h4 className="pt-1.5 pb-0.5 text-xs font-semibold text-paper">
+                      {group.title}
+                    </h4>
+                    {group.keys
+                      .map((key) => [key, SOURCE_NAMES[key]] as const)
+                      .map(([key, name]) => (
+                        <label
+                          key={key}
+                          className="flex cursor-pointer items-center gap-3 py-1 text-sm"
+                        >
+                          <input
+                            type="checkbox"
+                            name="source"
+                            value={key}
+                            defaultChecked={!s.disabledSources.includes(key)}
+                            className="h-4 w-4 accent-[var(--signal)]"
+                          />
+                          <span className="flex-1">
+                            {name}
+                            {key === "ats" && (
+                              <span className="figure text-steel">
+                                {" "}
+                                ({companies})
+                              </span>
+                            )}
+                          </span>
+                          <span className="figure text-xs text-steel">
+                            {key === "claude-search"
+                              ? `≤ ${compactTokens(estimate)} tokens`
+                              : "0 tokens"}
+                          </span>
+                        </label>
+                      ))}
+                  </div>
                 ))}
                 {lastSearchTokens !== null && (
                   <p className="mt-1 text-right text-xs text-steel">
@@ -330,9 +344,12 @@ export function SettingsDialog({
                       </option>
                     ))}
                   </select>
-                  , search the web at most {blank("searches", "Max searches")} times and read at most {blank("fetches", "Max pages read")} pages. Return up to{" "}
-                  {blank("maxJobs", "Max jobs returned")} jobs, and stop as soon as {blank("enoughJobs", "Stop early at jobs")} jobs fit my CV at least{" "}
-                  {blank("enoughFit", "Minimum fit out of 10")}/10.
+                  , search the web at most {blank("searches", "Max searches")}{" "}
+                  times and read at most {blank("fetches", "Max pages read")}{" "}
+                  pages. Return up to {blank("maxJobs", "Max jobs returned")}{" "}
+                  jobs, and stop as soon as{" "}
+                  {blank("enoughJobs", "Stop early at jobs")} jobs fit my CV at
+                  least {blank("enoughFit", "Minimum fit out of 10")}/10.
                 </p>
               </Section>
             </div>
