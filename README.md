@@ -70,7 +70,3 @@ Everything runs on your machine and is bound to localhost only: the app has no l
 - [x] Daily schedule
 - [ ] Application tracker
 - [ ] Skill gap view, hide companies, company watchlist
-
-## Part of
-
-The "Now" section of my [portfolio](https://finn-ngn.vercel.app).
