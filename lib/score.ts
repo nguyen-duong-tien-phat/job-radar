@@ -104,13 +104,14 @@ export function sortJobs(jobs: Scored[], sort: Sort): Scored[] {
 }
 
 /**
- * Start of the latest run (crawl + web search started together, within an hour).
+ * Start of the latest run: the crawl and the web search start together (ops/daily.sh), so runs that
+ * began within 5 minutes of the latest one are the same run.
  * Jobs first seen since then are "new"; the rest were found by an earlier run.
  */
 export function latestRunStart(): string | null {
   const last = (db().prepare("SELECT MAX(started_at) AS at FROM crawl_runs WHERE ok = 1").get() as { at: string | null }).at;
   if (!last) return null;
-  const from = new Date(Date.parse(last) - 3_600_000).toISOString();
+  const from = new Date(Date.parse(last) - 5 * 60_000).toISOString();
   return (db().prepare("SELECT MIN(started_at) AS at FROM crawl_runs WHERE ok = 1 AND started_at >= ?").get(from) as { at: string }).at;
 }
 
@@ -168,4 +169,32 @@ export function filterFacets<T extends Scored>(jobs: T[], f: Facets): T[] {
       (!f.area || jobArea(j) === f.area) &&
       j.score >= f.min,
   );
+}
+
+export type SourceResult = { source: string; kept: number; added: number; ok: boolean; error: string | null };
+
+/** Per source, what the latest run found; all company careers pages count as one source ("ats"). */
+export function lastRunSummary(): { at: string; results: SourceResult[] } | null {
+  const at = latestRunStart();
+  if (!at) return null;
+  const rows = db().prepare("SELECT source, kept, added, ok, error FROM crawl_runs WHERE started_at >= ? ORDER BY started_at").all(at) as {
+    source: string;
+    kept: number;
+    added: number;
+    ok: number;
+    error: string | null;
+  }[];
+  const by = new Map<string, SourceResult>();
+  for (const r of rows) {
+    const key = r.source.includes(":") ? "ats" : r.source;
+    const cur = by.get(key) ?? { source: key, kept: 0, added: 0, ok: true, error: null };
+    cur.kept += r.kept;
+    cur.added += r.added;
+    if (!r.ok) {
+      cur.ok = false;
+      cur.error = r.error;
+    }
+    by.set(key, cur);
+  }
+  return { at, results: [...by.values()].sort((a, b) => b.added - a.added || Number(a.ok) - Number(b.ok)) };
 }

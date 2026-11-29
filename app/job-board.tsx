@@ -9,6 +9,7 @@ import {
   filterJobs,
   MIN_SCORES,
   lastCrawlAt,
+  lastRunSummary,
   latestRunStart,
   rankedJobs,
   searchJobs,
@@ -39,6 +40,7 @@ import { splitSections, unreadable } from "@/lib/sections";
 import { BoardSearch } from "./board-search";
 import { RunButton } from "./run-button";
 import { RunProgress } from "./run-progress";
+import { RunSummary } from "./run-summary";
 import { SaveButton } from "./save-button";
 import { SettingsDialog } from "./settings-dialog";
 
@@ -153,6 +155,7 @@ export function JobBoard({
     ? null
     : lastSearchError();
   const running = minutes !== null;
+  const summary = running ? null : lastRunSummary();
   // Found by the latest run; everything else was found earlier.
   const isNew = (firstSeen: string) =>
     runStart !== null && firstSeen >= runStart;
@@ -238,7 +241,11 @@ export function JobBoard({
         />
       </div>
 
-      {running && <RunProgress {...readProgress()} minutes={minutes} />}
+      {running ? (
+        <RunProgress {...readProgress()} minutes={minutes} />
+      ) : (
+        summary && <RunSummary {...summary} />
+      )}
 
       {claudeError && !running && (
         <p

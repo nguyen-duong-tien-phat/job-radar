@@ -107,3 +107,23 @@ describe("filterFacets", () => {
     expect(ids({ source: "", area: "", min: 60 })).toEqual([1, 2]); // c scores 50
   });
 });
+
+describe("lastRunSummary", () => {
+  it("groups the latest run by source, company pages together, most new first", async () => {
+    process.env.JOB_RADAR_DB = ":memory:";
+    const { recordRun } = await import("./jobs");
+    const { lastRunSummary } = await import("./score");
+    recordRun("topdev", "2026-11-20T10:00:00.000Z", { ok: true, fetched: 9, kept: 5, added: 5 }); // an older run
+    recordRun("topdev", "2026-11-29T10:00:00.000Z", { ok: true, fetched: 9, kept: 8, added: 1 });
+    recordRun("lever:a", "2026-11-29T10:00:01.000Z", { ok: true, fetched: 4, kept: 2, added: 2 });
+    recordRun("greenhouse:b", "2026-11-29T10:00:02.000Z", { ok: true, fetched: 3, kept: 1, added: 1 });
+    recordRun("claude-search", "2026-11-29T10:00:03.000Z", { ok: false, fetched: 0, kept: 0, added: 0, error: "not logged in" });
+    const s = lastRunSummary();
+    expect(s?.at).toBe("2026-11-29T10:00:00.000Z");
+    expect(s?.results).toEqual([
+      { source: "ats", kept: 3, added: 3, ok: true, error: null },
+      { source: "topdev", kept: 8, added: 1, ok: true, error: null },
+      { source: "claude-search", kept: 0, added: 0, ok: false, error: "not logged in" },
+    ]);
+  });
+});
