@@ -91,9 +91,22 @@ export function SettingsDialog({
   const estimate = estimateSearchTokens(limits);
   // Fields that only matter for a choice are hidden (not removed, so their saved values still submit).
   const [mode, setMode] = useState(s.mode);
-  const [claudeOn, setClaudeOn] = useState(
-    !s.disabledSources.includes("claude-search"),
+  const [enabled, setEnabled] = useState(
+    () =>
+      new Set(
+        Object.keys(SOURCE_NAMES).filter((k) => !s.disabledSources.includes(k)),
+      ),
   );
+  const claudeOn = enabled.has("claude-search");
+  const toggle = (keys: string[], on: boolean) =>
+    setEnabled((prev) => {
+      const next = new Set(prev);
+      for (const k of keys) {
+        if (on) next.add(k);
+        else next.delete(k);
+      }
+      return next;
+    });
   const [state, action, pending] = useActionState<SettingsState, FormData>(
     saveSettingsAction,
     { error: null, savedAt: null },
@@ -188,7 +201,6 @@ export function SettingsDialog({
           onChange={(e) => {
             const f = new FormData(e.currentTarget);
             setMode(f.get("mode") === "auto" ? "auto" : "manual");
-            setClaudeOn(f.getAll("source").includes("claude-search"));
             setLimits({
               searches: Number(f.get("searches")) || 0,
               fetches: Number(f.get("fetches")) || 0,
@@ -281,43 +293,61 @@ export function SettingsDialog({
                 </Section>
               </div>
               <Section title="Sources">
-                {SOURCE_GROUPS.map((group) => (
-                  <div key={group.title} className="mt-1 first:mt-0">
-                    <h4 className="pt-1.5 pb-0.5 text-xs font-semibold text-paper">
-                      {group.title}
-                    </h4>
-                    {group.keys
-                      .map((key) => [key, SOURCE_NAMES[key]] as const)
-                      .map(([key, name]) => (
-                        <label
-                          key={key}
-                          className="flex cursor-pointer items-center gap-3 py-1 text-sm"
-                        >
-                          <input
-                            type="checkbox"
-                            name="source"
-                            value={key}
-                            defaultChecked={!s.disabledSources.includes(key)}
-                            className="h-4 w-4 accent-[var(--signal)]"
-                          />
-                          <span className="flex-1">
-                            {name}
-                            {key === "ats" && (
-                              <span className="figure text-steel">
-                                {" "}
-                                ({companies})
-                              </span>
-                            )}
-                          </span>
-                          <span className="figure text-xs text-steel">
-                            {key === "claude-search"
-                              ? `≤ ${compactTokens(estimate)} tokens`
-                              : "0 tokens"}
-                          </span>
-                        </label>
-                      ))}
-                  </div>
-                ))}
+                {SOURCE_GROUPS.map((group) => {
+                  const on = group.keys.filter((k) => enabled.has(k)).length;
+                  return (
+                    <div key={group.title} className="mt-1 first:mt-0">
+                      <label className="flex cursor-pointer items-center gap-3 pt-1.5 pb-0.5">
+                        <input
+                          type="checkbox"
+                          aria-label={`All ${group.title} sources`}
+                          checked={on === group.keys.length}
+                          ref={(el) => {
+                            if (el)
+                              el.indeterminate =
+                                on > 0 && on < group.keys.length;
+                          }}
+                          onChange={(e) => toggle(group.keys, e.target.checked)}
+                          className="h-4 w-4 accent-[var(--signal)]"
+                        />
+                        <span className="text-xs font-semibold text-paper">
+                          {group.title}
+                        </span>
+                      </label>
+                      {group.keys
+                        .map((key) => [key, SOURCE_NAMES[key]] as const)
+                        .map(([key, name]) => (
+                          <label
+                            key={key}
+                            className="flex cursor-pointer items-center gap-3 py-1 pl-7 text-sm"
+                          >
+                            <input
+                              type="checkbox"
+                              name="source"
+                              value={key}
+                              checked={enabled.has(key)}
+                              onChange={(e) => toggle([key], e.target.checked)}
+                              className="h-4 w-4 accent-[var(--signal)]"
+                            />
+                            <span className="flex-1">
+                              {name}
+                              {key === "ats" && (
+                                <span className="figure text-steel">
+                                  {" "}
+                                  ({companies})
+                                </span>
+                              )}
+                            </span>
+                            <span className="figure text-xs text-steel">
+                              {key === "claude-search"
+                                ? `≤ ${compactTokens(estimate)} tokens`
+                                : "0 tokens"}
+                            </span>
+                          </label>
+                        ))}
+                    </div>
+                  );
+                })}
                 {lastSearchTokens !== null && (
                   <p className="mt-1 text-right text-xs text-steel">
                     Last Claude run:{" "}
