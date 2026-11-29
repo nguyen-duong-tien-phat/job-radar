@@ -244,7 +244,7 @@ export function JobBoard({
       {running ? (
         <RunProgress {...readProgress()} minutes={minutes} />
       ) : (
-        summary && <RunSummary {...summary} />
+        summary && <RunSummary {...summary} active={source} href={href} />
       )}
 
       {claudeError && !running && (
