@@ -146,3 +146,26 @@ export function searchJobs<T extends Scored>(jobs: T[], q: string): T[] {
     return words.every((w) => hay.includes(w));
   });
 }
+
+export const AREAS = { hcm: "Hồ Chí Minh", hn: "Hà Nội", dn: "Đà Nẵng", remote: "Remote", other: "Other" } as const;
+export type Area = keyof typeof AREAS;
+export const MIN_SCORES = [50, 70, 85] as const;
+
+/** Where a job is, for the location filter: remote first, then the big cities, else other. */
+export function jobArea(job: Pick<JobRow, "location" | "remote">): Area {
+  if (job.remote) return "remote";
+  const loc = fold(job.location);
+  return (Object.keys(CITY) as Area[]).find((c) => CITY[c].test(loc)) ?? "other";
+}
+
+export type Facets = { source: string; area: Area | ""; min: number };
+
+/** Source ("ats" = any company careers page), location and minimum score; empty values do not filter. */
+export function filterFacets<T extends Scored>(jobs: T[], f: Facets): T[] {
+  return jobs.filter(
+    (j) =>
+      (!f.source || (f.source === "ats" ? j.official === 1 && j.source.includes(":") : j.source === f.source)) &&
+      (!f.area || jobArea(j) === f.area) &&
+      j.score >= f.min,
+  );
+}

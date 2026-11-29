@@ -1,9 +1,13 @@
 import Link from "next/link";
 import type { Profile } from "@/lib/db";
 import {
+  type Area,
+  AREAS,
   type Filter,
+  filterFacets,
   FILTERS,
   filterJobs,
+  MIN_SCORES,
   lastCrawlAt,
   latestRunStart,
   rankedJobs,
@@ -12,15 +16,29 @@ import {
   SORTS,
   sortJobs,
 } from "@/lib/score";
+import { readProgress } from "@/lib/progress";
 import { runningMinutes } from "@/lib/run";
 import { scheduleInstalled } from "@/lib/schedule";
-import { companyCount, lastSearchError, lastSearchTokens } from "@/lib/claude-search";
+import {
+  companyCount,
+  lastSearchError,
+  lastSearchTokens,
+} from "@/lib/claude-search";
 import { getSettings, MODELS, RANGES } from "@/lib/settings";
-import { ago, nextRunDay, sourceName, updatedAt } from "@/lib/ui";
+import {
+  ago,
+  nextRunDay,
+  SOURCE_GROUPS,
+  SOURCE_NAMES,
+  sourceName,
+  updatedAt,
+} from "@/lib/ui";
+import { FilterSelect } from "./filter-select";
 import { JobDetail, JobRowButton } from "./job-detail";
 import { splitSections, unreadable } from "@/lib/sections";
 import { BoardSearch } from "./board-search";
 import { RunButton } from "./run-button";
+import { RunProgress } from "./run-progress";
 import { SaveButton } from "./save-button";
 import { SettingsDialog } from "./settings-dialog";
 
@@ -73,40 +91,72 @@ function ScheduleInfo({
   );
 }
 
-/** The board URL for a sort, a label filter and a text search, leaving defaults out. */
-const boardHref = (sort: Sort, filter: Filter, text: string) => {
-  const q = new URLSearchParams();
-  if (sort !== "new") q.set("sort", sort);
-  if (filter !== "all") q.set("filter", filter);
-  if (text) q.set("q", text);
-  return q.size ? `/?${q}` : "/";
-};
+/** The board's state from the URL, each value checked against what it may be. */
+function readQuery(query: Record<string, string>) {
+  const sort: Sort =
+    query.sort === "match" || query.sort === "posted" ? query.sort : "new";
+  const filter: Filter = Object.hasOwn(FILTERS, query.filter ?? "")
+    ? (query.filter as Filter)
+    : "all";
+  const area: Area | "" = Object.hasOwn(AREAS, query.loc ?? "")
+    ? (query.loc as Area)
+    : "";
+  const source = Object.hasOwn(SOURCE_NAMES, query.src ?? "") ? query.src : "";
+  const min = (MIN_SCORES as readonly number[]).includes(Number(query.min))
+    ? Number(query.min)
+    : 0;
+  const page = Math.max(1, Math.floor(Number(query.page)) || 1);
+  return {
+    sort,
+    filter,
+    area,
+    source,
+    min,
+    page,
+    q: (query.q ?? "").slice(0, 100),
+  };
+}
 
 export function JobBoard({
   profile,
-  sort,
-  filter,
-  q,
+  query,
   className = "",
 }: {
   profile: Profile;
-  sort: Sort;
-  filter: Filter;
-  q: string;
+  /** The page's search params. */
+  query: Record<string, string>;
   className?: string;
 }) {
+  const { sort, filter, area, source, min, page, q } = readQuery(query);
+  /** This board's URL with some params changed; any change other than the page goes back to page 1. */
+  const href = (patch: Record<string, string | number>) => {
+    const next = new URLSearchParams(query);
+    if (!("page" in patch)) next.delete("page");
+    for (const [k, v] of Object.entries(patch)) {
+      const isDefault =
+        v === "" ||
+        (k === "sort" && v === "new") ||
+        (k === "filter" && v === "all") ||
+        (k === "page" && v === 1);
+      if (isDefault) next.delete(k);
+      else next.set(k, String(v));
+    }
+    return next.size ? `/?${next}` : "/";
+  };
   const all = sortJobs(rankedJobs(profile), sort);
   const crawled = lastCrawlAt();
   const runStart = latestRunStart();
   const settings = getSettings();
   const shown = settings.jobsShown;
   const minutes = runningMinutes();
-  const claudeError = settings.disabledSources.includes("claude-search") ? null : lastSearchError();
+  const claudeError = settings.disabledSources.includes("claude-search")
+    ? null
+    : lastSearchError();
   const running = minutes !== null;
   // Found by the latest run; everything else was found earlier.
   const isNew = (firstSeen: string) =>
     runStart !== null && firstSeen >= runStart;
-  const searched = searchJobs(all, q);
+  const searched = filterFacets(searchJobs(all, q), { source, area, min });
   const jobs = filterJobs(searched, filter, isNew);
   const counts = Object.fromEntries(
     (Object.keys(FILTERS) as Filter[]).map((f) => [
@@ -115,6 +165,9 @@ export function JobBoard({
     ]),
   ) as Record<Filter, number>;
   const newCount = counts.new;
+  const pages = Math.max(1, Math.ceil(jobs.length / shown));
+  const current = Math.min(page, pages);
+  const pageJobs = jobs.slice((current - 1) * shown, current * shown);
 
   return (
     <section
@@ -129,7 +182,7 @@ export function JobBoard({
           {(Object.keys(SORTS) as Sort[]).map((s) => (
             <Link
               key={s}
-              href={boardHref(s, filter, q)}
+              href={href({ sort: s })}
               scroll={false}
               aria-current={sort === s ? "true" : undefined}
               className={`rounded-md px-2.5 py-1 text-[13px] transition-colors ${sort === s ? "bg-signal-dim font-medium text-signal" : "text-steel hover:text-paper"}`}
@@ -185,8 +238,13 @@ export function JobBoard({
         />
       </div>
 
+      {running && <RunProgress {...readProgress()} minutes={minutes} />}
+
       {claudeError && !running && (
-        <p role="alert" className="mt-2 rounded-md border border-alert/40 px-3 py-2 text-sm text-alert">
+        <p
+          role="alert"
+          className="mt-2 rounded-md border border-alert/40 px-3 py-2 text-sm text-alert"
+        >
           Claude web search failed: {claudeError}
         </p>
       )}
@@ -197,7 +255,7 @@ export function JobBoard({
             {(Object.keys(FILTERS) as Filter[]).map((f) => (
               <Link
                 key={f}
-                href={boardHref(sort, f, q)}
+                href={href({ filter: f })}
                 scroll={false}
                 aria-current={filter === f ? "true" : undefined}
                 className={`flex h-8 items-center gap-1.5 rounded-md border px-3 text-[13px] transition-colors ${
@@ -211,6 +269,38 @@ export function JobBoard({
               </Link>
             ))}
           </nav>
+          <FilterSelect
+            name="src"
+            label="Source"
+            value={source}
+            options={[["", "All sources"]]}
+            groups={SOURCE_GROUPS.map((g) => ({
+              label: g.title,
+              options: g.keys.map(
+                (k) => [k, SOURCE_NAMES[k]] as [string, string],
+              ),
+            }))}
+          />
+          <FilterSelect
+            name="loc"
+            label="Location"
+            value={area}
+            options={[
+              ["", "All locations"],
+              ...(Object.entries(AREAS) as [string, string][]),
+            ]}
+          />
+          <FilterSelect
+            name="min"
+            label="Minimum score"
+            value={min ? String(min) : ""}
+            options={[
+              ["", "Any score"],
+              ...MIN_SCORES.map(
+                (m) => [String(m), `${m}+`] as [string, string],
+              ),
+            ]}
+          />
           <BoardSearch />
         </div>
       )}
@@ -239,7 +329,7 @@ export function JobBoard({
             <span className="caption text-right">Posted</span>
           </div>
           <ol>
-            {jobs.slice(0, shown).map((j) => (
+            {pageJobs.map((j) => (
               // Rows found by an earlier run are dimmed; new ones carry a "New" tag.
               <li
                 key={j.id}
@@ -291,7 +381,11 @@ export function JobBoard({
                       )}
                       {!j.matched.length &&
                         !j.missing.length &&
-                        (unreadable(splitSections(j.description)) ? <span className="text-warm">Details unreadable</span> : "No skills listed")}
+                        (unreadable(splitSections(j.description)) ? (
+                          <span className="text-warm">Details unreadable</span>
+                        ) : (
+                          "No skills listed"
+                        ))}
                     </span>
                   </span>
                   <span className="col-start-2 min-w-0 text-sm @3xl:col-start-auto">
@@ -355,11 +449,43 @@ export function JobBoard({
               </li>
             ))}
           </ol>
-          {jobs.length > shown && (
-            <p className="border-t border-seam px-5 py-3 text-sm text-steel">
-              <span className="figure">{shown}</span> /{" "}
-              <span className="figure">{jobs.length}</span>
-            </p>
+          {pages > 1 && (
+            <nav
+              aria-label="Pages"
+              className="flex items-center justify-between gap-4 border-t border-seam px-5 py-3 text-sm"
+            >
+              {current > 1 ? (
+                <Link
+                  href={href({ page: current - 1 })}
+                  scroll={false}
+                  className="rounded-md border border-seam-strong px-3 py-1 hover:border-steel"
+                >
+                  ← Prev
+                </Link>
+              ) : (
+                <span />
+              )}
+              <span className="text-steel">
+                <span className="figure text-paper">
+                  {(current - 1) * shown + 1}–
+                  {Math.min(current * shown, jobs.length)}
+                </span>{" "}
+                of <span className="figure">{jobs.length}</span> · page{" "}
+                <span className="figure">{current}</span>/
+                <span className="figure">{pages}</span>
+              </span>
+              {current < pages ? (
+                <Link
+                  href={href({ page: current + 1 })}
+                  scroll={false}
+                  className="rounded-md border border-seam-strong px-3 py-1 hover:border-steel"
+                >
+                  Next →
+                </Link>
+              ) : (
+                <span />
+              )}
+            </nav>
           )}
         </div>
       )}

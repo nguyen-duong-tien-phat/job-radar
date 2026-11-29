@@ -251,7 +251,7 @@ export function SettingsDialog({
                       s.theme,
                     )}
                   </Row>
-                  {num("jobsShown", "Jobs shown")}
+                  {num("jobsShown", "Jobs per page")}
                 </Section>
 
                 <Section title="Run">

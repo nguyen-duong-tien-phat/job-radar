@@ -92,3 +92,18 @@ describe("searchJobs", () => {
     expect(searchJobs([a, b], "  ").map((j) => j.id)).toEqual([1, 2]);
   });
 });
+
+describe("filterFacets", () => {
+  it("filters by source, area and minimum score", async () => {
+    const { filterFacets, jobArea } = await import("./score");
+    const a = scoreJob(job({ id: 1, source: "topdev", location: "Quận 1, Hồ Chí Minh" }), profile, now);
+    const b = scoreJob(job({ id: 2, source: "lever:acme", official: 1, location: "Anywhere", remote: 1 }), profile, now);
+    const c = scoreJob(job({ id: 3, source: "123job", location: "Cần Thơ", description: "" }), profile, now);
+    expect([a, b, c].map(jobArea)).toEqual(["hcm", "remote", "other"]);
+    const ids = (f: Parameters<typeof filterFacets>[1]) => filterFacets([a, b, c], f).map((j) => j.id);
+    expect(ids({ source: "", area: "", min: 0 })).toEqual([1, 2, 3]);
+    expect(ids({ source: "ats", area: "", min: 0 })).toEqual([2]);
+    expect(ids({ source: "topdev", area: "hcm", min: 0 })).toEqual([1]);
+    expect(ids({ source: "", area: "", min: 60 })).toEqual([1, 2]); // c scores 50
+  });
+});

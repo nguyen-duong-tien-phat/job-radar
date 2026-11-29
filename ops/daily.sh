@@ -7,6 +7,7 @@ cd "${0:A:h}/.."
 mkdir -p data/logs
 echo $$ > data/run.pid
 trap 'rm -f data/run.pid' EXIT
+rm -f data/progress-*.json # the board shows this run's progress only
 {
   echo "=== $(date '+%F %T') $*"
   npm run --silent crawl &

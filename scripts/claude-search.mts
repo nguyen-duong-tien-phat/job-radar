@@ -24,6 +24,7 @@ import {
 } from "../lib/claude-search";
 import { DATA_DIR, getProfile } from "../lib/db";
 import { isTargetLocation, isTechJob, recordRun, saveJobs } from "../lib/jobs";
+import { type ClaudeProgress, writeProgress } from "../lib/progress";
 import { getSettings, hardLimit } from "../lib/settings";
 import { fetchAts } from "../lib/sources/ats";
 
@@ -33,17 +34,23 @@ const settings = getSettings();
 const MODEL = settings.model;
 const HARD_LIMIT = hardLimit(settings);
 const MIN_HOURS = settings.searchEveryDays * 24 - 4; // slack for a scheduler that fires a little early
+const progress: ClaudeProgress = { phase: "checking", model: MODEL, searches: 0, fetches: 0, maxSearches: settings.searches, maxFetches: settings.fetches };
+const report = (patch: Partial<ClaudeProgress>) => writeProgress("claude", Object.assign(progress, patch));
+if (!file) report({});
 
 if (!file && settings.disabledSources.includes(SOURCE)) {
+  report({ phase: "skipped", note: "off in Settings" });
   console.log("Skipped: Claude web search is off in Settings.");
   process.exit(0);
 }
 if (!file && !args.includes("--force") && hoursSinceLastSearch() < MIN_HOURS) {
+  report({ phase: "skipped", note: `last search ${Math.round(hoursSinceLastSearch())}h ago` });
   console.log(`Skipped: last web search was ${Math.round(hoursSinceLastSearch())} hours ago (runs every ${MIN_HOURS}+ hours; --force to run now).`);
   process.exit(0);
 }
 const profile = getProfile();
 if (!profile) {
+  report({ phase: "failed", note: "no profile yet" });
   console.error("No profile yet: upload a CV in the app first.");
   process.exit(1);
 }
@@ -53,6 +60,7 @@ if (!file) {
   const problem = claudeLoginProblem(spawnSync("claude", ["auth", "status"], { encoding: "utf8", timeout: 30_000 }));
   if (problem) {
     recordRun(SOURCE, startedAt, { ok: false, fetched: 0, kept: 0, added: 0, error: problem });
+    report({ phase: "failed", note: problem });
     console.error(`Claude search failed: ${problem}`);
     process.exit(1);
   }
@@ -71,6 +79,7 @@ if (file) {
     ["-p", "--model", MODEL, "--output-format", "stream-json", "--verbose", "--json-schema", JSON.stringify(RESULT_SCHEMA), "--tools", "WebSearch,WebFetch", "--allowedTools", "WebSearch,WebFetch", "--strict-mcp-config", "--no-session-persistence"],
     { cwd: tmpdir(), stdio: ["pipe", "pipe", "pipe"] },
   );
+  report({ phase: "searching" });
   child.stdin.end(buildPrompt(profile, trackedCompanies(), knownJobs(), today, settings));
   const used = { searches: 0, fetches: 0 };
   let final = "";
@@ -94,6 +103,7 @@ if (file) {
     const n = toolCalls(event);
     used.searches += n.searches;
     used.fetches += n.fetches;
+    if (n.searches || n.fetches) report({ phase: "searching", searches: used.searches, fetches: used.fetches });
     if (used.searches > HARD_LIMIT.searches || used.fetches > HARD_LIMIT.fetches) stop(`over budget (${used.searches} searches, ${used.fetches} fetches)`);
     if (event.type === "result") final = line;
   }
@@ -102,6 +112,7 @@ if (file) {
   if (stopped || code !== 0 || !final) {
     const error = stopped ? `stopped: ${stopped}` : failureReason(final, lastText, stderr, code);
     recordRun(SOURCE, startedAt, { ok: false, fetched: 0, kept: 0, added: 0, error });
+    report({ phase: "failed", note: error });
     console.error(`Claude search failed: ${error}`);
     process.exit(1);
   }
@@ -125,6 +136,7 @@ try {
 } catch {
   data = null;
 }
+if (!file) report({ phase: "saving" });
 const { result, dropped } = validateResult(data);
 const jobs = result.jobs.filter((j) => isTargetLocation(j) && isTechJob({ title: j.title, description: j.skills.join(", ") }));
 const official = saveJobs(SOURCE, true, jobs.filter((j) => j.official).map(toRawJob), false);
@@ -132,6 +144,7 @@ const board = saveJobs(SOURCE, false, jobs.filter((j) => !j.official).map(toRawJ
 const companies = await addVerifiedCompanies(result.companies, (ats, slug) => fetchAts(ats, slug, slug));
 
 recordRun(SOURCE, startedAt, { ok: true, fetched: result.jobs.length, kept: official.kept + board.kept, added: official.added + board.added, tokens });
+if (!file) report({ phase: "done", note: `${official.added + board.added} new jobs` });
 console.log(
   `Claude search: ${result.jobs.length} jobs returned (${result.jobs.filter((j) => j.fit >= settings.enoughFit).length} rated fit ≥ ${settings.enoughFit}), ${official.kept + board.kept} kept (${official.added + board.added} new), ${dropped} malformed entries dropped.\n` +
     `Companies added to the daily crawl: ${companies.length ? companies.join(", ") : "none"} (of ${result.companies.length} suggested).`,
