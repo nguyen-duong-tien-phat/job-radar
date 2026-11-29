@@ -50,20 +50,24 @@ export function JobDetail() {
   const dialog = useRef<HTMLDialogElement>(null);
   const [job, setJob] = useState<Detail | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
     const onOpen = async (e: Event) => {
       const id = (e as CustomEvent<number>).detail;
       setJob(null);
+      setLoading(true);
       setError(null);
       dialog.current?.showModal();
       try {
         const res = await fetch(`/api/jobs/${id}`);
         if (!res.ok) throw new Error();
         setJob(await res.json());
+        setLoading(false);
         router.refresh(); // the row now shows "Viewed"
       } catch {
         setError("Could not load this job.");
+        setLoading(false);
       }
     };
     window.addEventListener(OPEN_EVENT, onOpen);
@@ -88,7 +92,14 @@ export function JobDetail() {
       <div className="flex items-start gap-4 px-5 py-4">
         {job && <span className={`figure inline-flex h-10 w-12 shrink-0 items-center justify-center rounded-md text-lg font-medium ${tone(job.score)}`}>{job.score}</span>}
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">{job?.title ?? (error ? "Job" : "Loading…")}</h2>
+          {!loading ? (
+            <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">{job?.title ?? "Job"}</h2>
+          ) : (
+            <span className="block py-1" aria-label="Loading job">
+              <span className="skeleton loading-sweep block h-5 w-2/3" />
+              <span className="skeleton loading-sweep mt-2 block h-3.5 w-1/3" />
+            </span>
+          )}
           {job && (
             <p className="text-sm text-steel">
               {job.company || "—"} · <span className={job.official ? "text-good" : ""}>{sourceName(job.source)}</span>
@@ -104,6 +115,26 @@ export function JobDetail() {
 
       <div className="min-h-0 flex-1 overflow-y-auto">
         {error && <p className="border-t border-seam px-5 py-4 text-sm text-alert">{error}</p>}
+        {loading && (
+          <div aria-hidden="true">
+            <div className="grid grid-cols-2 gap-4 border-t border-seam px-5 py-4 sm:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <span key={i}>
+                  <span className="skeleton loading-sweep block h-2.5 w-14" />
+                  <span className="skeleton loading-sweep mt-2 block h-4 w-24" />
+                </span>
+              ))}
+            </div>
+            {[0, 1].map((s) => (
+              <div key={s} className="border-t border-seam px-5 py-4">
+                <span className="skeleton loading-sweep block h-2.5 w-20" />
+                {["w-full", "w-11/12", "w-4/5", "w-2/3"].map((w) => (
+                  <span key={w} className={`skeleton loading-sweep mt-2.5 block h-3.5 ${w}`} />
+                ))}
+              </div>
+            ))}
+          </div>
+        )}
         {job && s && (
           <>
             <div className="grid grid-cols-2 gap-4 border-t border-seam px-5 py-4 sm:grid-cols-4">

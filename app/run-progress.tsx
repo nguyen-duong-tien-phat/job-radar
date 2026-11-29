@@ -1,19 +1,22 @@
 import type { ClaudeProgress, CrawlProgress } from "@/lib/progress";
 import { sourceName } from "@/lib/ui";
 
+/** `active`: still working, so a light sweeps across the bar. */
 function Bar({
   value,
   max,
   tone = "bg-signal",
+  active = false,
 }: {
   value: number;
   max: number;
   tone?: string;
+  active?: boolean;
 }) {
   const pct = max ? Math.min(100, Math.round((value / max) * 100)) : 0;
   return (
     <span
-      className="block h-1.5 w-full overflow-hidden rounded-full bg-seam"
+      className={`block h-1.5 w-full overflow-hidden rounded-full bg-seam ${active ? "loading-sweep" : ""}`}
       role="progressbar"
       aria-valuenow={value}
       aria-valuemin={0}
@@ -46,6 +49,7 @@ export function RunProgress({
   claude: ClaudeProgress | null;
   minutes: number;
 }) {
+  const claudeActive = claude?.phase === "checking" || claude?.phase === "searching" || claude?.phase === "saving";
   const names = (keys: string[]) =>
     [
       ...new Set(
@@ -65,7 +69,7 @@ export function RunProgress({
             {minutes}m
           </span>
         </p>
-        <Bar value={crawl?.done.length ?? 0} max={crawl?.total ?? 1} />
+        <Bar value={crawl?.done.length ?? 0} max={crawl?.total ?? 1} active={!crawl || crawl.running.length > 0} />
         <p className="mt-1.5 truncate text-steel">
           {crawl && crawl.running.length > 0
             ? `Reading ${names(crawl.running)}`
@@ -89,21 +93,13 @@ export function RunProgress({
         {claude && claude.phase !== "skipped" && claude.phase !== "failed" ? (
           <div className="grid grid-cols-2 gap-3">
             <div>
-              <Bar
-                value={claude.searches}
-                max={claude.maxSearches}
-                tone="bg-cool"
-              />
+              <Bar value={claude.searches} max={claude.maxSearches} tone="bg-cool" active={claudeActive} />
               <p className="figure mt-1 text-steel">
                 {claude.searches}/{claude.maxSearches} searches
               </p>
             </div>
             <div>
-              <Bar
-                value={claude.fetches}
-                max={claude.maxFetches}
-                tone="bg-cool"
-              />
+              <Bar value={claude.fetches} max={claude.maxFetches} tone="bg-cool" active={claudeActive} />
               <p className="figure mt-1 text-steel">
                 {claude.fetches}/{claude.maxFetches} pages
               </p>

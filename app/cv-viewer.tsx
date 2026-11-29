@@ -34,6 +34,7 @@ export function CvViewer({ id, fileName }: { id: number; fileName: string }) {
           canvas.setAttribute("aria-label", `Page ${n}`);
           box.append(canvas);
           await page.render({ canvas, canvasContext: canvas.getContext("2d")!, viewport }).promise;
+          if (n === 1 && !cancelled) setStatus("ready"); // first page drawn: drop the placeholder
         }
         if (!cancelled) setStatus("ready");
       } catch {
@@ -74,7 +75,9 @@ export function CvViewer({ id, fileName }: { id: number; fileName: string }) {
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto border-t border-seam bg-seam/40 p-4">
-          {status === "loading" && <p className="text-sm text-steel">Loading…</p>}
+          {status === "loading" && (
+            <div aria-label="Loading CV" className="skeleton loading-sweep mx-auto aspect-[1/1.414] w-full max-w-[52rem]" />
+          )}
           {status === "error" && (
             <p className="text-sm text-alert">
               Could not show this PDF.{" "}
