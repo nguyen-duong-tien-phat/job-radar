@@ -58,7 +58,7 @@ export function RunProgress({
     ].join(", ");
   return (
     <div
-      className="mt-3 grid gap-4 rounded-md border border-seam bg-slate px-4 py-3 text-[13px] @3xl:grid-cols-2"
+      className="grid gap-4 border-b border-seam bg-slate px-4 py-3.5 text-[13px] sm:px-7 md:grid-cols-2 md:gap-8"
       aria-live="polite"
     >
       <div>

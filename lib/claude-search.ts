@@ -1,5 +1,6 @@
 // Web search for jobs with Claude Code (headless, on the owner's Claude plan), every other day.
 // Claude only gets WebSearch and WebFetch; its answer is untrusted data and is validated here before storage.
+import { execFile } from "node:child_process";
 import type { Profile } from "./db";
 import type { Settings } from "./settings";
 import { db } from "./db";
@@ -189,6 +190,20 @@ export function claudeLoginProblem(status: { stdout?: string | null; error?: Err
     return null;
   }
   return "The claude CLI is not logged in. Run `claude auth login` in a terminal, then try again.";
+}
+
+let loginCheck: { at: number; ok: boolean } | undefined;
+
+/** Whether the claude CLI is logged in. Cached for 30 s: `claude auth status` takes about half a second. */
+export async function claudeConnected(fresh = false): Promise<boolean> {
+  if (!fresh && loginCheck && Date.now() - loginCheck.at < 30_000) return loginCheck.ok;
+  const status = await new Promise<{ stdout?: string; error?: Error }>((resolve) =>
+    // A logged-out CLI may exit non-zero but still print its status; only a missing command is an error.
+    execFile("claude", ["auth", "status"], { timeout: 30_000 }, (error, stdout) => resolve({ stdout, error: stdout ? undefined : (error ?? undefined) })),
+  );
+  // shortcut: output that is not JSON counts as connected (claudeLoginProblem), so a flaky check does not lock the source; revisit if it does.
+  loginCheck = { at: Date.now(), ok: claudeLoginProblem(status) === null };
+  return loginCheck.ok;
 }
 
 /** The most useful line from a failed run: the result event's message, else the last non-JSON output. */

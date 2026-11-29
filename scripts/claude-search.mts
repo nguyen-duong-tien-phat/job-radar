@@ -33,7 +33,8 @@ const file = args.includes("--file") ? args[args.indexOf("--file") + 1] : null;
 const settings = getSettings();
 const MODEL = settings.model;
 const HARD_LIMIT = hardLimit(settings);
-const MIN_HOURS = settings.searchEveryDays * 24 - 4; // slack for a scheduler that fires a little early
+// On chosen weekdays every scheduled run searches; every N days, only once N days have passed. The slack covers a scheduler that fires a little early.
+const MIN_HOURS = settings.schedule === "days" ? 0 : settings.searchEveryDays * 24 - 4;
 const progress: ClaudeProgress = { phase: "checking", model: MODEL, searches: 0, fetches: 0, maxSearches: settings.searches, maxFetches: settings.fetches };
 const report = (patch: Partial<ClaudeProgress>) => writeProgress("claude", Object.assign(progress, patch));
 if (!file) report({});

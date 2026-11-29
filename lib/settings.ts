@@ -5,11 +5,16 @@ export const MODELS = { "claude-fable-5-2": "Fable 5.2", "claude-opus-5-5": "Opu
 
 export type Settings = {
   theme: "dark" | "light";
-  /** manual: runs only from the "Find jobs" button; auto: also daily at runHour:runMinute (launchd). */
+  /** manual: runs only from the "Find jobs" button; auto: also at runHour:runMinute on each of runDays (launchd). */
   mode: "manual" | "auto";
   jobsShown: number;
   runHour: number;
   runMinute: number;
+  /** How automatic runs repeat: on `runDays`, or every `searchEveryDays` days. */
+  schedule: "days" | "every";
+  /** Weekdays an automatic run happens on, 0 = Sunday … 6 = Saturday; never empty. */
+  runDays: number[];
+  /** With schedule "every": days between automatic runs. */
   searchEveryDays: number;
   model: keyof typeof MODELS;
   searches: number;
@@ -29,6 +34,8 @@ export const DEFAULTS: Settings = {
   jobsShown: 100,
   runHour: 18,
   runMinute: 0,
+  schedule: "every",
+  runDays: [0, 1, 2, 3, 4, 5, 6],
   searchEveryDays: 2,
   model: "claude-sonnet-5-5",
   searches: 8,
@@ -41,7 +48,7 @@ export const DEFAULTS: Settings = {
 };
 
 /** Allowed range for every number, used by the form and by validation. */
-export const RANGES: Record<Exclude<keyof Settings, "theme" | "mode" | "model" | "disabledSources" | "searchTerms">, [number, number]> = {
+export const RANGES: Record<Exclude<keyof Settings, "theme" | "mode" | "model" | "disabledSources" | "searchTerms" | "runDays" | "schedule">, [number, number]> = {
   jobsShown: [20, 500],
   runHour: [0, 23],
   runMinute: [0, 59],
@@ -64,15 +71,22 @@ export function parseSettings(raw: Record<string, unknown>): Settings {
   const s: Settings = { ...DEFAULTS };
   if (raw.theme === "light" || raw.theme === "dark") s.theme = raw.theme;
   if (raw.mode === "manual" || raw.mode === "auto") s.mode = raw.mode;
+  if (raw.schedule === "days" || raw.schedule === "every") s.schedule = raw.schedule;
   if (typeof raw.searchTerms === "string") s.searchTerms = raw.searchTerms.replace(/[\u0000-\u001f\u007f]/g, " ").trim().slice(0, 100);
-  // Stored as JSON; from the form it arrives as an array.
-  let off: unknown = raw.disabledSources;
-  if (typeof off === "string") {
+  // Lists are stored as JSON; from the form they arrive as arrays.
+  const list = (v: unknown): unknown => {
+    if (typeof v !== "string") return v;
     try {
-      off = JSON.parse(off);
+      return JSON.parse(v);
     } catch {
-      off = [];
+      return [];
     }
+  };
+  const off = list(raw.disabledSources);
+  const days = list(raw.runDays);
+  if (Array.isArray(days)) {
+    const set = [...new Set(days.map(Number).filter((n) => Number.isInteger(n) && n >= 0 && n <= 6))].sort();
+    if (set.length) s.runDays = set; // none picked keeps the daily default
   }
   if (Array.isArray(off)) s.disabledSources = off.filter((k): k is string => typeof k === "string" && Object.hasOwn(SOURCE_NAMES, k));
   if (typeof raw.model === "string" && Object.hasOwn(MODELS, raw.model)) s.model = raw.model as Settings["model"];

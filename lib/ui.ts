@@ -1,13 +1,31 @@
+import type { MouseEvent } from "react";
+
 export const buttonPrimary =
   "inline-flex h-10 shrink-0 items-center whitespace-nowrap justify-center rounded-md bg-signal px-5 text-sm font-semibold text-ink transition-colors hover:bg-signal-bright disabled:cursor-wait disabled:opacity-60";
 
 export const buttonSecondary =
   "inline-flex h-10 shrink-0 items-center whitespace-nowrap justify-center rounded-md border border-seam-strong px-5 text-sm font-medium text-paper transition-colors hover:border-steel hover:bg-seam disabled:cursor-wait disabled:opacity-60";
 
-const updatedFormat = new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", day: "2-digit", month: "2-digit" });
+/** onMouseDown for a modal <dialog> whose content fills it: a press on the backdrop lands on the dialog itself, so close it. */
+export const closeOnBackdrop = (e: MouseEvent<HTMLDialogElement>) => {
+  if (e.target === e.currentTarget) e.currentTarget.close();
+};
 
-/** "20:29 28/11" */
-export const updatedAt = (iso: string) => updatedFormat.format(new Date(iso)).replace(",", "");
+/** A right-hand sheet: a modal <dialog> pinned to the right edge; each caller adds its width. */
+export const sheet =
+  "sheet m-0 ml-auto h-dvh max-h-none max-w-none flex-col rounded-none border-0 border-l border-seam-strong bg-slate p-0 text-paper backdrop:bg-black/60 open:flex";
+
+/** Score bands carry colour: strong green, workable amber, weak grey. */
+export const scoreText = (s: number) => (s >= 75 ? "text-good" : s >= 55 ? "text-warm" : "text-steel");
+export const scoreBar = (s: number) => (s >= 75 ? "bg-good" : s >= 55 ? "bg-warm" : "bg-steel");
+
+const two = (n: number) => String(n).padStart(2, "0");
+
+/** "20:29 28/11", local time. Built by hand: Intl's vi-VN separators differ between ICU versions. */
+export function updatedAt(iso: string): string {
+  const d = new Date(iso);
+  return `${two(d.getHours())}:${two(d.getMinutes())} ${two(d.getDate())}/${two(d.getMonth() + 1)}`;
+}
 
 /** "3h", "yesterday", "5d", "2mo" since an ISO date. */
 export function ago(iso: string | null, now = Date.now()): string {
@@ -43,9 +61,32 @@ export const SOURCE_GROUPS: { title: string; keys: string[] }[] = [
 
 export const sourceName = (source: string) => SOURCE_NAMES[source] ?? "Company careers page";
 
-/** Whether a daily run at hour:minute happens later today or tomorrow. */
-export function nextRunDay(hour: number, minute: number, now = new Date()): "today" | "tomorrow" {
-  const at = new Date(now);
-  at.setHours(hour, minute, 0, 0);
-  return at > now ? "today" : "tomorrow";
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** The first time at hour:minute after `after` (and after `notBefore`, ms) that falls on one of `days` (0 = Sunday). */
+export function nextRunAt(hour: number, minute: number, days: number[], after = new Date(), notBefore = 0): Date {
+  after = new Date(Math.max(after.getTime(), notBefore));
+  for (let i = 0; i <= 7; i++) {
+    const at = new Date(after);
+    at.setDate(at.getDate() + i);
+    at.setHours(hour, minute, 0, 0);
+    if (at > after && days.includes(at.getDay())) return at;
+  }
+  return after; // unreachable for a non-empty `days`
+}
+
+/** "today", "tomorrow" or the weekday name of a date. */
+export function dayLabel(at: Date, now = new Date()): string {
+  const diff = Math.round((new Date(at).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / 86_400_000);
+  return diff === 0 ? "today" : diff === 1 ? "tomorrow" : WEEKDAYS[at.getDay()];
+}
+
+/** "Every day", "Weekdays", "Weekends" or "Mon, Wed, Fri" (Monday first); none picked means every day. */
+export function describeDays(days: number[]): string {
+  const picked = [1, 2, 3, 4, 5, 6, 0].filter((d) => days.includes(d));
+  const key = picked.join();
+  if (!picked.length || picked.length === 7) return "Every day";
+  if (key === "1,2,3,4,5") return "Weekdays";
+  if (key === "6,0") return "Weekends";
+  return picked.map((d) => WEEKDAYS[d]).join(", ");
 }

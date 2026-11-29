@@ -50,6 +50,15 @@ npm run search         # Claude Code web search; skips until the interval set in
 
 `npm run search` needs the `claude` CLI logged in to a Claude plan. By default it runs Claude Sonnet, asks for at most 8 web searches and 15 page fetches, stops searching once it has 5 jobs it rates 9/10 or better, and is killed at 1.5× those limits; all of these are in Settings. Each run prints the searches, fetches and tokens it used. Claude gets only web search and page fetch; its answer is validated before anything is stored.
 
+### With Docker
+
+```bash
+docker compose up -d --build        # http://localhost:3000; your data stays in ./data
+docker compose exec job-radar claude auth login   # once, for Claude web search (then press Check in Settings)
+```
+
+Everything runs on your machine and is bound to localhost only: the app has no login, so do not expose the port. Automatic mode works inside the container (a small scheduler reads the same settings), so it only runs while the container does.
+
 ## Roadmap
 
 - [x] CV upload and profile review

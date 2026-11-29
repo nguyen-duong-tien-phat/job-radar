@@ -9,6 +9,7 @@
     "lint": "eslint",
     "test": "vitest run",
     "crawl": "tsx scripts/crawl.mts",
+    "due": "tsx scripts/due.mts",
     "search": "tsx scripts/claude-search.mts"
   },
   "dependencies": {

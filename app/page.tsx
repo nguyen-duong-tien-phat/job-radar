@@ -1,5 +1,6 @@
 import { getProfile, listCvs } from "@/lib/db";
 import { JobBoard } from "./job-board";
+import { Radar } from "./radar";
 import { ProfilePanel } from "./profile-panel";
 import { UploadForm } from "./upload-form";
 
@@ -17,26 +18,26 @@ export default async function Home({ searchParams }: PageProps<"/">) {
       ),
     );
     return (
-      // Desktop: one screen, each column scrolls on its own. Phone: stacked, jobs first.
-      <main className="mx-auto grid w-full max-w-[90rem] gap-6 px-4 py-6 sm:px-8 lg:h-dvh lg:grid-cols-[22rem_minmax(0,1fr)] lg:overflow-hidden">
-        <ProfilePanel
-          profile={profile}
-          cvs={listCvs()}
-          saved={typeof saved === "string" ? saved : undefined}
-          openEditor={edit === "1"}
-          className="order-last lg:order-none lg:overflow-y-auto lg:pr-1"
-        />
-        <JobBoard
-          profile={profile}
-          query={query}
-          className="max-lg:max-h-[80dvh]"
-        />
-      </main>
+      <JobBoard
+        profile={profile}
+        query={query}
+        aside={
+          <ProfilePanel
+            profile={profile}
+            cvs={listCvs()}
+            saved={typeof saved === "string" ? saved : undefined}
+            openEditor={edit === "1"}
+          />
+        }
+      />
     );
   }
   return (
     <main className="mx-auto flex min-h-dvh w-full max-w-xl flex-col justify-center gap-8 px-4 py-16">
-      <h1 className="text-3xl font-semibold tracking-tight">Job Radar</h1>
+      <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight">
+        <Radar size={28} />
+        Job Radar
+      </h1>
       <UploadForm />
     </main>
   );

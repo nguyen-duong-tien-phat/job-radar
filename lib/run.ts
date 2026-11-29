@@ -31,7 +31,7 @@ export function runningMinutes(now = Date.now()): number | null {
 export function startRun(): boolean {
   if (runningPid()) return false;
   db(); // ensures data/ exists
-  const child = spawn("/bin/zsh", [path.join(process.cwd(), "ops", "daily.sh"), "--force"], { cwd: process.cwd(), detached: true, stdio: "ignore" });
+  const child = spawn("/bin/bash", [path.join(process.cwd(), "ops", "daily.sh"), "--force"], { cwd: process.cwd(), detached: true, stdio: "ignore" });
   // Written here too so the board shows "running" before the script gets to write it.
   if (child.pid) writeFileSync(PID_FILE, String(child.pid));
   child.unref();

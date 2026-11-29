@@ -54,7 +54,7 @@ export function UploadForm({ onDone }: { onDone?: () => void }) {
       </label>
       <div className="flex flex-wrap items-center gap-4">
         <button type="submit" disabled={pending} className={buttonPrimary}>
-          {pending ? "Reading CV…" : "Read CV"}
+          {pending ? "Analyzing…" : "Start analyze"}
         </button>
         {state.error && (
           <p id="cv-error" role="alert" className="text-sm text-alert">

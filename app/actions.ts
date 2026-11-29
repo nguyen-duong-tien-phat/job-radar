@@ -3,6 +3,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { revalidatePath } from "next/cache";
+import { claudeConnected } from "@/lib/claude-search";
 import { checkCvFile, extractProfile, LOCATIONS, pdfToText, ROLES } from "@/lib/cv";
 import { addCv, changedFields, cvPath, getProfile, saveProfile } from "@/lib/db";
 import { setSaved } from "@/lib/jobs";
@@ -84,11 +85,13 @@ export async function saveSettingsAction(_prev: SettingsState, form: FormData): 
   const raw = Object.fromEntries([...form.entries()].map(([k, v]) => [k, String(v)]));
   const [hh, mm] = (raw.runTime ?? "").split(":");
   const enabled = new Set(form.getAll("source").map(String));
+  // Claude web search needs a logged-in claude CLI, whatever the form says.
+  if (!(await claudeConnected())) enabled.delete("claude-search");
   const disabledSources = Object.keys(SOURCE_NAMES).filter((k) => !enabled.has(k));
-  const settings = parseSettings({ ...raw, runHour: hh, runMinute: mm, disabledSources });
+  const settings = parseSettings({ ...raw, runHour: hh, runMinute: mm, runDays: form.getAll("runDay").map(String), disabledSources });
   saveSettings(settings);
   try {
-    if (settings.mode === "auto") installSchedule(settings.runHour, settings.runMinute);
+    if (settings.mode === "auto") installSchedule(settings.runHour, settings.runMinute, settings.schedule === "days" ? settings.runDays : [0, 1, 2, 3, 4, 5, 6]);
     else if (scheduleInstalled()) removeSchedule();
   } catch (e) {
     return { error: `Settings saved, but the schedule could not be installed: ${e instanceof Error ? e.message : String(e)}`, savedAt: null };
@@ -106,4 +109,11 @@ export async function setSavedAction(id: number, saved: boolean): Promise<void> 
   if (!Number.isInteger(id)) return;
   setSaved(id, saved);
   revalidatePath("/");
+}
+
+/** The "Check" button in Settings › AI & agents: asks the claude CLI again, skipping the cached answer. */
+export async function checkClaudeAction(): Promise<boolean> {
+  const ok = await claudeConnected(true);
+  revalidatePath("/");
+  return ok;
 }

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import type { Scored } from "@/lib/score";
 import { type JobSections, unreadable } from "@/lib/sections";
-import { ago, buttonPrimary, buttonSecondary, sourceName } from "@/lib/ui";
+import { ago, buttonPrimary, buttonSecondary, closeOnBackdrop, scoreText, sheet, sourceName } from "@/lib/ui";
 import { setSavedAction } from "./actions";
 
 type Detail = Omit<Scored, "description"> & { sections: JobSections };
@@ -23,8 +23,6 @@ export function JobRowButton({ id, className, children }: { id: number; classNam
   );
 }
 
-const tone = (s: number) => (s >= 75 ? "bg-good-dim text-good" : s >= 55 ? "bg-warm-dim text-warm" : "bg-seam/60 text-steel");
-
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="min-w-0">
@@ -34,13 +32,28 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   );
 }
 
-function Block({ title, text }: { title: string; text: string }) {
+/** A section of the detail sheet that folds, open by default. */
+function Fold({ title, count, tone, children }: { title: string; count?: number; tone?: string; children: ReactNode }) {
+  return (
+    <details open className="group border-t border-seam px-5 py-4">
+      <summary className="caption flex cursor-pointer list-none items-center gap-2 [&::-webkit-details-marker]:hidden">
+        <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="transition-transform group-open:rotate-90">
+          <path d="M3 2l3 3-3 3" />
+        </svg>
+        {title}
+        {count !== undefined && <span className={`figure ${tone}`}>{count}</span>}
+      </summary>
+      <div className="mt-2.5">{children}</div>
+    </details>
+  );
+}
+
+function Block({ title, text, muted }: { title: string; text: string; muted?: boolean }) {
   if (!text) return null;
   return (
-    <section className="border-t border-seam px-5 py-4">
-      <h3 className="caption mb-2">{title}</h3>
-      <p className="text-sm leading-relaxed whitespace-pre-line [overflow-wrap:anywhere]">{text}</p>
-    </section>
+    <Fold title={title}>
+      <p className={`text-sm leading-relaxed whitespace-pre-line [overflow-wrap:anywhere] ${muted ? "text-steel" : ""}`}>{text}</p>
+    </Fold>
   );
 }
 
@@ -86,11 +99,12 @@ export function JobDetail() {
   return (
     <dialog
       ref={dialog}
+        onMouseDown={closeOnBackdrop}
       aria-label={job?.title ?? "Job"}
-      className="m-auto max-h-[calc(100dvh-2rem)] w-[min(56rem,calc(100vw-2rem))] flex-col rounded-md border border-seam-strong bg-slate p-0 text-paper backdrop:bg-black/60 open:flex"
+      className={`${sheet} w-[min(40rem,100vw)]`}
     >
-      <div className="flex items-start gap-4 px-5 py-4">
-        {job && <span className={`figure inline-flex h-10 w-12 shrink-0 items-center justify-center rounded-md text-lg font-medium ${tone(job.score)}`}>{job.score}</span>}
+      <div className="flex items-start gap-4 px-5 py-5">
+        {job && <span className={`figure shrink-0 text-3xl leading-none font-medium ${scoreText(job.score)}`}>{job.score}</span>}
         <div className="min-w-0 flex-1">
           {!loading ? (
             <h2 className="text-lg font-semibold [overflow-wrap:anywhere]">{job?.title ?? "Job"}</h2>
@@ -147,19 +161,27 @@ export function JobDetail() {
                 <span className="figure">{ago(job.first_seen)}</span>
               </Fact>
             </div>
-            {(job.matched.length > 0 || job.missing.length > 0) && (
-              <div className="flex flex-wrap gap-1.5 border-t border-seam px-5 py-4">
-                {job.matched.map((k) => (
-                  <span key={k} className="rounded-md bg-good-dim px-2 py-0.5 text-[13px] text-good">
-                    {k}
-                  </span>
-                ))}
-                {job.missing.map((k) => (
-                  <span key={k} className="rounded-md border border-rose/40 px-2 py-0.5 text-[13px] text-rose">
-                    {k}
-                  </span>
-                ))}
-              </div>
+            {job.matched.length > 0 && (
+              <Fold title="Matches" count={job.matched.length} tone="text-good">
+                <div className="flex flex-wrap gap-1.5">
+                  {job.matched.map((k) => (
+                    <span key={k} className="rounded-md bg-good-dim px-2 py-0.5 text-[13px] text-good">
+                      {k}
+                    </span>
+                  ))}
+                </div>
+              </Fold>
+            )}
+            {job.missing.length > 0 && (
+              <Fold title="Missing" count={job.missing.length} tone="text-rose">
+                <div className="flex flex-wrap gap-1.5">
+                  {job.missing.map((k) => (
+                    <span key={k} className="rounded-md border border-rose/60 px-2 py-0.5 text-[13px] text-rose">
+                      {k}
+                    </span>
+                  ))}
+                </div>
+              </Fold>
             )}
             {unreadable(s) && (
               <div className="border-t border-seam px-5 py-6">
@@ -171,7 +193,7 @@ export function JobDetail() {
             <Block title="Scope" text={s.scope} />
             <Block title="Requirements" text={s.requirements} />
             <Block title="Benefits" text={s.benefits} />
-            <Block title={hasSections ? "About" : "Description"} text={s.about} />
+            <Block title={hasSections ? "About" : "Description"} text={s.about} muted />
           </>
         )}
       </div>

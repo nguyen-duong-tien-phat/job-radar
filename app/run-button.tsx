@@ -23,7 +23,7 @@ export function RunButton({ running, minutes = null, label = "Find jobs", second
             <path d="M7 1.5a5.5 5.5 0 0 1 5.5 5.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
           </svg>
         )}
-        {running ? `Searching… ${minutes ? `${minutes}m` : ""}`.trim() : label}
+        {running ? `Running${minutes ? ` · ${minutes}m` : ""}` : label}
       </button>
     </form>
   );
