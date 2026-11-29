@@ -1,6 +1,6 @@
 // A crawl + web search started from the app, running in the background (ops/daily.sh --force).
 import { spawn } from "node:child_process";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DATA_DIR, db } from "./db";
 
@@ -12,6 +12,16 @@ export function runningPid(): number | null {
     const pid = Number(readFileSync(PID_FILE, "utf8"));
     process.kill(pid, 0); // throws when no such process
     return pid;
+  } catch {
+    return null;
+  }
+}
+
+/** Minutes since the running run started (the pid file is written at its start), or null when none runs. */
+export function runningMinutes(now = Date.now()): number | null {
+  if (!runningPid()) return null;
+  try {
+    return Math.floor((now - statSync(PID_FILE).mtimeMs) / 60_000);
   } catch {
     return null;
   }

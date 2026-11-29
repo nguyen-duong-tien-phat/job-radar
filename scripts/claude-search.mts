@@ -3,7 +3,7 @@
 // Usage: npm run search                  (skips until the interval set in the app's settings has passed)
 //        npm run search -- --force
 //        npm run search -- --file data/claude/2026-11-28.json   (import a saved answer, no Claude call)
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -11,6 +11,8 @@ import { createInterface } from "node:readline";
 import {
   addVerifiedCompanies,
   buildPrompt,
+  claudeLoginProblem,
+  failureReason,
   hoursSinceLastSearch,
   knownJobs,
   RESULT_SCHEMA,
@@ -47,6 +49,14 @@ if (!profile) {
 }
 
 const startedAt = new Date().toISOString();
+if (!file) {
+  const problem = claudeLoginProblem(spawnSync("claude", ["auth", "status"], { encoding: "utf8", timeout: 30_000 }));
+  if (problem) {
+    recordRun(SOURCE, startedAt, { ok: false, fetched: 0, kept: 0, added: 0, error: problem });
+    console.error(`Claude search failed: ${problem}`);
+    process.exit(1);
+  }
+}
 const today = startedAt.slice(0, 10);
 let raw: string;
 let tokens: number | undefined;
@@ -66,6 +76,7 @@ if (file) {
   let final = "";
   let stopped: string | null = null;
   let stderr = "";
+  let lastText = "";
   child.stderr.on("data", (d) => (stderr += d));
   const timer = setTimeout(() => stop("took longer than 15 minutes"), 15 * 60_000);
   function stop(reason: string) {
@@ -77,6 +88,7 @@ if (file) {
     try {
       event = JSON.parse(line);
     } catch {
+      if (line.trim()) lastText = line;
       continue;
     }
     const n = toolCalls(event);
@@ -88,7 +100,7 @@ if (file) {
   const code = await new Promise<number | null>((r) => (child.exitCode !== null ? r(child.exitCode) : child.on("close", r)));
   clearTimeout(timer);
   if (stopped || code !== 0 || !final) {
-    const error = stopped ? `stopped: ${stopped}` : (stderr.trim().slice(0, 500) || `exit ${code}`);
+    const error = stopped ? `stopped: ${stopped}` : failureReason(final, lastText, stderr, code);
     recordRun(SOURCE, startedAt, { ok: false, fetched: 0, kept: 0, added: 0, error });
     console.error(`Claude search failed: ${error}`);
     process.exit(1);

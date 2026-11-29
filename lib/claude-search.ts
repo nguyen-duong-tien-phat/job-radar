@@ -175,3 +175,36 @@ export function lastSearchTokens(): number | null {
 }
 
 export const companyCount = () => (db().prepare("SELECT COUNT(*) AS n FROM companies").get() as { n: number }).n;
+
+/**
+ * Reads `claude auth status` output. The headless CLI uses its own login (your Claude plan), separate from the
+ * Claude desktop app; without it every run exits at once. Returns the problem to show, or null when logged in.
+ */
+export function claudeLoginProblem(status: { stdout?: string | null; error?: Error }): string | null {
+  if (status.error) return "The claude command was not found. Install Claude Code (npm i -g @anthropic-ai/claude-code).";
+  try {
+    if ((JSON.parse(status.stdout ?? "") as { loggedIn?: boolean }).loggedIn) return null;
+  } catch {
+    // older CLIs print text; let the run itself report any problem
+    return null;
+  }
+  return "The claude CLI is not logged in. Run `claude auth login` in a terminal, then try again.";
+}
+
+/** The most useful line from a failed run: the result event's message, else the last non-JSON output. */
+export function failureReason(finalEvent: string, stdoutTail: string, stderr: string, code: number | null): string {
+  try {
+    const r = JSON.parse(finalEvent) as { result?: unknown; error?: unknown };
+    const msg = typeof r.result === "string" && r.result ? r.result : typeof r.error === "string" ? r.error : "";
+    if (msg) return msg.slice(0, 500);
+  } catch {
+    // no result event
+  }
+  return (stderr.trim() || stdoutTail.trim() || `exit ${code}`).slice(0, 500);
+}
+
+/** The error of the latest Claude web search run, or null when it succeeded or never ran. */
+export function lastSearchError(): string | null {
+  const row = db().prepare("SELECT ok, error FROM crawl_runs WHERE source = ? ORDER BY started_at DESC LIMIT 1").get(SOURCE) as { ok: number; error: string | null } | undefined;
+  return row && !row.ok ? (row.error ?? "failed") : null;
+}

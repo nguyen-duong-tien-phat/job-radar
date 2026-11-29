@@ -12,9 +12,9 @@ import {
   SORTS,
   sortJobs,
 } from "@/lib/score";
-import { runningPid } from "@/lib/run";
+import { runningMinutes } from "@/lib/run";
 import { scheduleInstalled } from "@/lib/schedule";
-import { companyCount, lastSearchTokens } from "@/lib/claude-search";
+import { companyCount, lastSearchError, lastSearchTokens } from "@/lib/claude-search";
 import { getSettings, MODELS, RANGES } from "@/lib/settings";
 import { ago, nextRunDay, sourceName, updatedAt } from "@/lib/ui";
 import { JobDetail, JobRowButton } from "./job-detail";
@@ -100,7 +100,9 @@ export function JobBoard({
   const runStart = latestRunStart();
   const settings = getSettings();
   const shown = settings.jobsShown;
-  const running = runningPid() !== null;
+  const minutes = runningMinutes();
+  const claudeError = settings.disabledSources.includes("claude-search") ? null : lastSearchError();
+  const running = minutes !== null;
   // Found by the latest run; everything else was found earlier.
   const isNew = (firstSeen: string) =>
     runStart !== null && firstSeen >= runStart;
@@ -172,7 +174,7 @@ export function JobBoard({
             <RunButton running={false} label="Run now" secondary />
           </>
         ) : (
-          <RunButton running={running} />
+          <RunButton running={running} minutes={minutes} />
         )}
         <SettingsDialog
           settings={settings}
@@ -182,6 +184,12 @@ export function JobBoard({
           lastSearchTokens={lastSearchTokens()}
         />
       </div>
+
+      {claudeError && !running && (
+        <p role="alert" className="mt-2 rounded-md border border-alert/40 px-3 py-2 text-sm text-alert">
+          Claude web search failed: {claudeError}
+        </p>
+      )}
 
       {all.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5">

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildPrompt, toolCalls, toRawJob, validateResult } from "./claude-search";
+import { buildPrompt, claudeLoginProblem, failureReason, toolCalls, toRawJob, validateResult } from "./claude-search";
 
 describe("validateResult", () => {
   it("keeps well-formed entries and drops the rest", () => {
@@ -52,5 +52,22 @@ describe("toolCalls", () => {
     const event = { type: "assistant", message: { content: [{ type: "text" }, { type: "tool_use", name: "WebSearch" }, { type: "tool_use", name: "WebFetch" }, { type: "tool_use", name: "WebSearch" }] } };
     expect(toolCalls(event)).toEqual({ searches: 2, fetches: 1 });
     expect(toolCalls({ type: "user", message: { content: [{ type: "tool_use", name: "WebSearch" }] } })).toEqual({ searches: 0, fetches: 0 });
+  });
+});
+
+describe("claudeLoginProblem", () => {
+  it("reports a CLI that is not logged in or missing", () => {
+    expect(claudeLoginProblem({ stdout: '{"loggedIn": false, "authMethod": "none"}' })).toMatch(/not logged in/);
+    expect(claudeLoginProblem({ stdout: '{"loggedIn": true}' })).toBeNull();
+    expect(claudeLoginProblem({ error: new Error("ENOENT") })).toMatch(/not found/);
+  });
+});
+
+describe("failureReason", () => {
+  it("prefers the result event's message, then stderr, then stdout, then the exit code", () => {
+    expect(failureReason('{"type":"result","is_error":true,"result":"Invalid API key"}', "", "", 1)).toBe("Invalid API key");
+    expect(failureReason("", "", "boom", 1)).toBe("boom");
+    expect(failureReason("", "Not logged in", "", 1)).toBe("Not logged in");
+    expect(failureReason("", "", "", 1)).toBe("exit 1");
   });
 });
