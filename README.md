@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/thumbnail.png" alt="Job Radar" width="720">
+</p>
+
 # Job Radar
 
 Upload your CV once, get a ranked feed of matching IT jobs every morning. Jobs come from companies' own career pages and from IT job boards, for Vietnam and remote work.
