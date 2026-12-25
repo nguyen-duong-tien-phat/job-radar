@@ -68,6 +68,7 @@ Everything runs on your machine and is bound to localhost only: the app has no l
 - [x] Claude Code web search and import (every other day)
 - [x] Daily schedule
 - [x] Desktop app for the Mac
-- [ ] Desktop app tried on Windows, first release
+- [x] First release
+- [ ] Desktop app tried on Windows
 - [ ] Application tracker
 - [ ] Skill gap view, hide companies, company watchlist

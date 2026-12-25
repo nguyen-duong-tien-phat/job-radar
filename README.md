@@ -51,15 +51,16 @@ Claude web search is the one feature that sends anything about you: your profile
 
 ## Get the app
 
-There is no download yet. For now you build it yourself, with [Node 22](https://nodejs.org):
+| Your computer | Download |
+| --- | --- |
+| Mac with an Apple chip (M1 or later) | [Job-Radar-arm64.dmg](https://github.com/nguyen-duong-tien-phat/job-radar/releases/latest/download/Job-Radar-arm64.dmg) |
+| Mac with an Intel chip | [Job-Radar-x64.dmg](https://github.com/nguyen-duong-tien-phat/job-radar/releases/latest/download/Job-Radar-x64.dmg) |
+| Windows (not tried on a real computer yet) | [Job-Radar-Setup.exe](https://github.com/nguyen-duong-tien-phat/job-radar/releases/latest/download/Job-Radar-Setup.exe) |
 
-```bash
-git clone https://github.com/nguyen-duong-tien-phat/job-radar.git
-cd job-radar
-npm install
-npm run desktop
-```
+**On a Mac:** open the file and drag Job Radar into Applications. The app is not signed with a paid Apple account, so macOS blocks the first open: allow it in **System Settings > Privacy & Security > Open Anyway**.
 
-Then open the file for your Mac in `dist/`: `Job-Radar-arm64.dmg` for an Apple chip, `Job-Radar-x64.dmg` for Intel. If macOS blocks the first open, allow it in **System Settings > Privacy & Security > Open Anyway**; the app is not signed with a paid Apple account.
+**On Windows:** the installer is not signed either, so SmartScreen may warn you: choose **More info > Run anyway**.
 
-A Windows version builds too, but has not been tried on a Windows computer yet.
+Claude web search also needs the `claude` command (Claude Code), installed and logged in. Everything else works without it.
+
+To build the app yourself, see [For developers](docs/development.md).

@@ -1,6 +1,6 @@
 // Builds the desktop app into dist/: npm run desktop (this Mac), npm run desktop -- --win (Windows installer).
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, rmSync } from "node:fs";
+import { cpSync, existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { build as bundle } from "esbuild";
 import { build as pack } from "electron-builder";
@@ -19,6 +19,11 @@ cpSync(".next/static", path.join(stage, "server", ".next", "static"), { recursiv
 // next/image is not used, and sharp is built for one kind of machine only
 for (const dep of ["sharp", "@img"]) rmSync(path.join(stage, "server", "node_modules", dep), { recursive: true, force: true });
 if (existsSync("public")) cpSync("public", path.join(stage, "server", "public"), { recursive: true });
+// Next writes the build folder into these two; the installers are public and it names the owner's account
+for (const f of ["server.js", ".next/required-server-files.json"]) {
+  const file = path.join(stage, "server", f);
+  writeFileSync(file, readFileSync(file, "utf8").replaceAll(root, "/job-radar"));
+}
 // without these the pages or the API routes answer 500 in the packaged app only
 for (const kind of ["page", "route"])
   if (!existsSync(path.join(stage, "server/node_modules/next/dist/compiled/next-server", `app-${kind}-turbo.runtime.prod.js`)))
