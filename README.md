@@ -50,6 +50,17 @@ npm run search         # Claude Code web search; skips until the interval set in
 
 `npm run search` needs the `claude` CLI logged in to a Claude plan. By default it runs Claude Sonnet, asks for at most 8 web searches and 15 page fetches, stops searching once it has 5 jobs it rates 9/10 or better, and is killed at 1.5× those limits; all of these are in Settings. Each run prints the searches, fetches and tokens it used. Claude gets only web search and page fetch; its answer is validated before anything is stored.
 
+### As a desktop app
+
+```bash
+npm run desktop            # dist/Job-Radar-arm64.dmg and dist/Job-Radar-x64.dmg
+npm run desktop -- --win   # dist/Job-Radar-Setup.exe
+```
+
+The app is an Electron window around the same server, which listens on this machine only. It needs no Node, terminal or Docker; the Claude web search still needs the `claude` CLI, installed and logged in. Your CV, jobs and settings are in the app's own folder (`~/Library/Application Support/Job Radar/data` on a Mac) and are never part of an installer. Automatic runs happen while the app is open; on a Mac it stays open in the Dock when its window is closed.
+
+It is not signed with a paid Apple account, so macOS blocks the first open: allow it in **System Settings > Privacy & Security > Open Anyway**. The Windows installer is built on a Mac and has not been tried on Windows yet.
+
 ### With Docker
 
 ```bash
@@ -68,5 +79,7 @@ Everything runs on your machine and is bound to localhost only: the app has no l
 - [x] Job feed and profile UI
 - [x] Claude Code web search and import (every other day)
 - [x] Daily schedule
+- [x] Desktop app for the Mac
+- [ ] Desktop app tried on Windows, first release
 - [ ] Application tracker
 - [ ] Skill gap view, hide companies, company watchlist

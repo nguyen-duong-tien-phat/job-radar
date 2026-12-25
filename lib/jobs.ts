@@ -61,7 +61,7 @@ export function saveJobs(source: string, official: boolean, jobs: RawJob[], comp
   );
   let added = 0;
   const seen = new Set<string>();
-  conn.exec("BEGIN");
+  conn.exec("BEGIN IMMEDIATE"); // reads before it writes: a plain BEGIN could fail on a lock without waiting
   try {
     for (const j of jobs) {
       if (seen.has(j.url)) continue;

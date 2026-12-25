@@ -9,8 +9,8 @@
     "lint": "eslint",
     "test": "vitest run",
     "crawl": "tsx scripts/crawl.mts",
-    "due": "tsx scripts/due.mts",
-    "search": "tsx scripts/claude-search.mts"
+    "search": "tsx scripts/claude-search.mts",
+    "desktop": "node desktop/build.mjs"
   },
   "dependencies": {
     "next": "16.4.6",
@@ -23,11 +23,17 @@
     "@types/node": "^22.20.7",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
     "eslint": "^9",
     "eslint-config-next": "16.4.6",
     "tailwindcss": "4.3.3",
     "tsx": "^4.23.15",
     "typescript": "^5",
     "vitest": "^5.1.2"
-  }
+  },
+  "main": "desktop/main.mjs",
+  "description": "IT jobs that fit your CV, in Vietnam and remote.",
+  "author": "Finn"
 }

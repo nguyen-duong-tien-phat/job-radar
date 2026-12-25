@@ -3,6 +3,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { claudeConnected } from "@/lib/claude-search";
 import { checkCvFile, extractProfile, LOCATIONS, pdfToText, ROLES } from "@/lib/cv";
 import { addCv, changedFields, cvPath, getProfile, saveProfile } from "@/lib/db";
@@ -14,7 +15,7 @@ import { SOURCE_NAMES } from "@/lib/ui";
 
 export type UploadState = { error: string | null; done: number | null };
 
-/** Stores the CV, reads it into the profile; the caller then opens the profile editor. */
+/** Stores the CV, reads it into the profile, then opens the profile editor: here after the first CV, otherwise in the caller. */
 export async function uploadCv(_prev: UploadState, form: FormData): Promise<UploadState> {
   const file = form.get("cv");
   if (!(file instanceof File)) return { error: "No file chosen.", done: null };
@@ -40,6 +41,8 @@ export async function uploadCv(_prev: UploadState, form: FormData): Promise<Uplo
   const old = getProfile();
   saveProfile({ cvText: text, ...found, minSalaryUsd: old?.minSalaryUsd ?? null });
   revalidatePath("/");
+  // The first CV replaces the upload page with the board, so the form is gone before it could navigate.
+  if (!old) redirect("/?edit=1");
   return { error: null, done: Date.now() };
 }
 

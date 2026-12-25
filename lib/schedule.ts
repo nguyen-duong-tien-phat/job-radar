@@ -26,17 +26,17 @@ export function plistXml(repo: string, pathDirs: string[], hour: number, minute:
 `;
 }
 
-/** In Docker the container's own scheduler (scripts/scheduler.mts) reads the settings, so there is nothing to install. */
-const DOCKER = Boolean(process.env.JOB_RADAR_DOCKER);
+/** In Docker and in the desktop app scripts/scheduler.mts reads the settings, so there is nothing to install. */
+const OWN_SCHEDULER = Boolean(process.env.JOB_RADAR_DOCKER || process.env.JOB_RADAR_SCRIPTS);
 
-export const scheduleInstalled = () => DOCKER || existsSync(PLIST);
+export const scheduleInstalled = () => OWN_SCHEDULER || existsSync(PLIST);
 
 const launchctl = (...args: string[]) => spawnSync("launchctl", args, { encoding: "utf8" });
 const domain = () => `gui/${process.getuid?.() ?? 501}`;
 
 /** Writes the agent with this time and (re)loads it. launchd runs a missed time when the Mac wakes. */
 export function installSchedule(hour: number, minute: number, days: number[]) {
-  if (DOCKER) return;
+  if (OWN_SCHEDULER) return;
   const claude = spawnSync("/bin/zsh", ["-lc", "command -v claude"], { encoding: "utf8" }).stdout.trim();
   if (!claude) throw new Error("The claude command was not found in PATH.");
   mkdirSync(path.dirname(PLIST), { recursive: true });
@@ -47,7 +47,7 @@ export function installSchedule(hour: number, minute: number, days: number[]) {
 }
 
 export function removeSchedule() {
-  if (DOCKER) return;
+  if (OWN_SCHEDULER) return;
   launchctl("bootout", `${domain()}/${LABEL}`);
   rmSync(PLIST, { force: true });
 }

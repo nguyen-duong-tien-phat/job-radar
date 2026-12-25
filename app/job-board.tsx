@@ -137,9 +137,11 @@ function NoJobs({ sources, model, running, minutes }: { sources: string[]; model
           Sources
         </OpenSettings>
       </div>
-      <p className="text-[13px] text-steel">
-        or <code className="figure rounded bg-seam px-1.5 py-0.5 text-xs text-paper">npm run crawl</code>
-      </p>
+      {!process.env.JOB_RADAR_SCRIPTS && (
+        <p className="text-[13px] text-steel">
+          or <code className="figure rounded bg-seam px-1.5 py-0.5 text-xs text-paper">npm run crawl</code>
+        </p>
+      )}
     </div>
   );
 }

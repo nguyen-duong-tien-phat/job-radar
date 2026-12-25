@@ -123,7 +123,11 @@ export function SettingsDialog({
   const [tab, setTab] = useState<Tab>("general");
   const [connected, setConnected] = useState(claudeConnected);
   const [checking, setChecking] = useState(false);
-  useEffect(() => setConnected(claudeConnected), [claudeConnected]);
+  const [serverConnected, setServerConnected] = useState(claudeConnected);
+  if (serverConnected !== claudeConnected) {
+    setServerConnected(claudeConnected);
+    setConnected(claudeConnected);
+  }
   useEffect(() => {
     const open = (e: Event) => {
       setTab((e as CustomEvent<Tab>).detail);

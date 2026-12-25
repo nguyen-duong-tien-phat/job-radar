@@ -1,10 +1,10 @@
-// A crawl + web search started from the app, running in the background (ops/daily.sh --force).
+// A crawl + web search (scripts/run.mts), running in the background.
 import { spawn } from "node:child_process";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { DATA_DIR, db } from "./db";
 
-const PID_FILE = path.join(DATA_DIR, "run.pid");
+export const PID_FILE = path.join(DATA_DIR, "run.pid");
 
 /** The pid of a run in progress (from the app or the schedule), or null. */
 export function runningPid(): number | null {
@@ -27,11 +27,15 @@ export function runningMinutes(now = Date.now()): number | null {
   }
 }
 
-/** Starts a run unless one is already going. */
-export function startRun(): boolean {
+/** Starts a run unless one is already going. A scheduled one (not forced) stops by itself when none is due. */
+export function startRun(force = true): boolean {
   if (runningPid()) return false;
   db(); // ensures data/ exists
-  const child = spawn("/bin/bash", [path.join(process.cwd(), "ops", "daily.sh"), "--force"], { cwd: process.cwd(), detached: true, stdio: "ignore" });
+  // The desktop app has the scripts bundled; from source they go through tsx.
+  const bundled = process.env.JOB_RADAR_SCRIPTS;
+  const script = bundled ? [path.join(bundled, "run.mjs")] : ["--import", "tsx", path.join("scripts", "run.mts")];
+  const child = spawn(process.execPath, [...script, ...(force ? ["--force"] : [])], { detached: true, stdio: "ignore", windowsHide: true });
+  child.on("error", () => rmSync(PID_FILE, { force: true }));
   // Written here too so the board shows "running" before the script gets to write it.
   if (child.pid) writeFileSync(PID_FILE, String(child.pid));
   child.unref();

@@ -1,24 +1,20 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useActionState, useEffect, useState } from "react";
 import { buttonPrimary } from "@/lib/ui";
 import { uploadCv, type UploadState } from "./actions";
 
 /**
- * CV drop zone. After a successful read it calls `onDone`, or, on the first-run page,
- * opens the main screen with the profile editor.
+ * CV drop zone. After a successful read it calls `onDone`; on the first-run page
+ * the action itself opens the main screen with the profile editor.
  */
 export function UploadForm({ onDone }: { onDone?: () => void }) {
-  const router = useRouter();
   const [state, action, pending] = useActionState<UploadState, FormData>(uploadCv, { error: null, done: null });
   const [fileName, setFileName] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!state.done) return;
-    if (onDone) onDone();
-    else router.push("/?edit=1");
-  }, [state.done, onDone, router]);
+    if (state.done) onDone?.();
+  }, [state.done, onDone]);
 
   return (
     <form action={action} className="flex flex-col gap-4">

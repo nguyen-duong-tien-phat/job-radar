@@ -2,7 +2,8 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { DatabaseSync } from "node:sqlite";
 
-export const DATA_DIR = path.join(process.cwd(), "data");
+/** The desktop app keeps its data in the user's own app folder. */
+export const DATA_DIR = process.env.JOB_RADAR_DATA ?? path.join(process.cwd(), "data");
 
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS profile (
@@ -76,6 +77,8 @@ export function db(): DatabaseSync {
     mkdirSync(DATA_DIR, { recursive: true });
     // JOB_RADAR_DB lets tests use ":memory:".
     const conn = new DatabaseSync(process.env.JOB_RADAR_DB ?? path.join(DATA_DIR, "jobradar.db"));
+    // The server, the scheduler, the crawl and the Claude search share this file: wait for a lock instead of failing at once.
+    conn.exec("PRAGMA busy_timeout = 5000");
     conn.exec(SCHEMA);
     // Databases created before these columns existed.
     const addColumn = (table: string, column: string, type: string) => {
